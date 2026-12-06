@@ -11,6 +11,12 @@ as in libarude. The two libraries are one API to their users, split only so
 that a project without Qt need not build it; so a name defined here must not
 collide with one in libarude.
 
+Its headers live under `include/arude/qt/` and are included as
+`"arude/qt/..."`, so that no path can clash with one of libarude's under
+`include/arude/`. The folder does not make a namespace: what is in it is
+still declared in `arude`, or in the same nested namespace libarude uses for
+the area, such as `arude::script`.
+
 ## Source file headers
 
 Every new source file (`.hpp`, `.cpp`) starts with the header in
