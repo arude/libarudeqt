@@ -1,0 +1,101 @@
+name: coverage
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    name: line coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: lukka/get-cmake@latest
+
+      # The same Qt as the build workflow, which says why it is the floor and
+      # pinned.
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          cache: true
+
+      # The dependencies CPM fetches, and CPM.cmake itself, which cmake/CPM.cmake
+      # downloads into the same directory when CPM_SOURCE_CACHE is set. Fetched
+      # afresh on every run, a GitHub hiccup failed the configure. The
+      # directory is outside the checkout, so nothing fetched can end up in a
+      # glob or in git ls-files; it is set here rather than in env: because a
+      # job's env cannot read the runner context.
+      - name: Locate the CPM cache
+        shell: bash
+        run: echo "CPM_SOURCE_CACHE=${{ runner.temp }}/cpm-cache" >> "$GITHUB_ENV"
+
+      # The key covers every file that names a dependency or its version, so a
+      # change to one starts a new cache; restore-keys still hands that run the
+      # last one, so only what changed is downloaded.
+      - name: Cache CPM dependencies
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CPM_SOURCE_CACHE }}
+          key: cpm-coverage-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}
+          restore-keys: cpm-coverage-
+
+      # See the build workflow: a cached libarude would stay at whichever
+      # commit of master filled the cache.
+      - name: Fetch libarude afresh
+        run: rm -rf "$CPM_SOURCE_CACHE/libarude"
+
+      # GCC rather than Clang: --coverage emits gcov data directly, which
+      # gcovr reads without the llvm-profdata step Clang would need. Only
+      # libarudeqt is instrumented; libarude's own repository measures it.
+      - name: Configure with coverage
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DARUDE_QT_ENABLE_COVERAGE=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      # Catch2, libarude and the tests themselves are excluded: what matters is
+      # how much of this library the tests reach, not how much of the tests
+      # ran.
+      #
+      # --merge-lines counts a line once, covered if any template instance ran
+      # it. Without it, every instance is a line of its own, and an instance
+      # that is compiled but never called drags the summary down for code that
+      # is tested.
+      #
+      # --exclude-throw-branches leaves out the hidden exception edges GCC
+      # gives most calls. Codecov counts a line with an untaken branch as only
+      # partly covered, and with those edges nearly every line calling into Qt
+      # or the standard library would be one: three of the first seven lines
+      # this library had, all of them run by the tests.
+      - name: Report
+        run: |
+          pipx install gcovr
+          gcovr --root . \
+            --exclude '.*/_deps/.*' \
+            --exclude 'test/.*' \
+            --merge-lines \
+            --exclude-throw-branches \
+            --print-summary \
+            --xml-pretty -o coverage.xml \
+            build
+
+      - uses: codecov/codecov-action@v7
+        with:
+          files: coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          # Do not fail the build because an upload was rate limited.
+          fail_ci_if_error: false
