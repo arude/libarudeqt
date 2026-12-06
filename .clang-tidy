@@ -101,10 +101,12 @@ Checks: >
   -readability-trailing-comma,
   -readability-use-concise-preprocessor-directives,
 
-# Only our own headers. Without this clang-tidy reports on the main file only,
-# which for a header-mostly library means it checks almost nothing — and a
-# looser pattern would drag in Catch2 and google/benchmark from _deps.
-HeaderFilterRegex: '.*/include/arude/.*'
+# Only our own headers, under include/arude/qt/. Without this clang-tidy
+# reports on the main file only, which checks almost nothing of a library's
+# headers. A looser pattern would drag in Catch2 and google/benchmark from
+# _deps, and libarude's headers under include/arude/, which its own
+# repository checks.
+HeaderFilterRegex: '.*/include/arude/qt/.*'
 
 FormatStyle: file
 

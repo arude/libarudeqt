@@ -42,7 +42,7 @@ cleaner interface, take the interface.
 - Include what you use; do not lean on transitive includes.
   `misc-include-cleaner` enforces this. An umbrella header marks what it
   re-exports with `// IWYU pragma: begin_exports` / `end_exports`.
-- Include from the include root — `"libarude/detail/buffer.hpp"`, never
+- Include from the include root — `"arude/qt/detail/buffer.hpp"`, never
   `"../../buffer.hpp"`. This holds in a `.cpp` including its own header.
 - `""` within libarudeqt and libarude, which share the `arude` namespace; `<>`
   for third-party headers, Qt's among them, and standard headers.
