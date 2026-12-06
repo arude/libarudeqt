@@ -14,6 +14,13 @@ Its headers live under `include/arude/qt/` and are included as
 `"arude/qt/..."`, matching the namespace, so that neither a path nor a name
 can clash with one of libarude's.
 
+## Qt
+
+Qt 6.8, the LTS release, is the floor, as it is for amps. Do not use API that
+arrived after 6.8: CI builds against 6.8.3 and fails on it. Only Qt Core is
+linked so far; a module the library starts to use goes into `find_package` in
+`CMakeLists.txt` and into the `Install Qt` steps of the workflows together.
+
 ## Source file headers
 
 Every new source file (`.hpp`, `.cpp`) starts with the header in
