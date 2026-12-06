@@ -1,0 +1,81 @@
+name: tidy
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tidy:
+    name: clang-tidy
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: lukka/get-cmake@latest
+
+      # The same Qt as the build workflow, which says why it is the floor and
+      # pinned. Qt's headers come through imported targets, so they are system
+      # headers to clang-tidy and only our own code is reported on.
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          cache: true
+
+      # The dependencies CPM fetches, and CPM.cmake itself, which cmake/CPM.cmake
+      # downloads into the same directory when CPM_SOURCE_CACHE is set. Fetched
+      # afresh on every run, a GitHub hiccup failed the configure. The
+      # directory is outside the checkout, so nothing fetched can end up in a
+      # glob or in git ls-files; it is set here rather than in env: because a
+      # job's env cannot read the runner context.
+      - name: Locate the CPM cache
+        shell: bash
+        run: echo "CPM_SOURCE_CACHE=${{ runner.temp }}/cpm-cache" >> "$GITHUB_ENV"
+
+      # The key covers every file that names a dependency or its version, so a
+      # change to one starts a new cache; restore-keys still hands that run the
+      # last one, so only what changed is downloaded.
+      - name: Cache CPM dependencies
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CPM_SOURCE_CACHE }}
+          key: cpm-tidy-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}
+          restore-keys: cpm-tidy-
+
+      # See the build workflow: a cached libarude would stay at whichever
+      # commit of master filled the cache.
+      - name: Fetch libarude afresh
+        run: rm -rf "$CPM_SOURCE_CACHE/libarude"
+
+      # Pinned for the same reason as clang-format: each release adds checks,
+      # and an unpinned run starts failing on code nobody touched.
+      - name: Install clang-tidy
+        run: pip install --disable-pip-version-check clang-tidy==23.1.6
+
+      - name: Report versions
+        run: clang-tidy --version
+
+      # A full build, not just a configure: Catch2 generates
+      # catch_user_config.hpp at build time, and clang-tidy cannot parse the
+      # test translation unit without it.
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build
+
+      - name: Analyse
+        run: |
+          mapfile -t sources < <(git ls-files 'src/*.cpp' 'test/*.cpp')
+          if [ ${#sources[@]} -eq 0 ]; then
+            echo "No translation units to analyse."
+            exit 0
+          fi
+          printf 'Analysing %d translation unit(s)\n' "${#sources[@]}"
+          clang-tidy -p build --warnings-as-errors='*' "${sources[@]}"
