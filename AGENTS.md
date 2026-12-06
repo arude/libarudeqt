@@ -5,17 +5,14 @@ and helpers for C++ projects built on Qt.
 
 ## Namespace
 
-libarudeqt shares libarude's root namespace, `arude`, rather than taking one
-of its own such as `arudeqt`. Implementation details go in `arude::detail`,
-as in libarude. The two libraries are one API to their users, split only so
-that a project without Qt need not build it; so a name defined here must not
-collide with one in libarude.
+libarudeqt's code lives in `arude::qt`, under libarude's root namespace
+`arude` rather than a root of its own such as `arudeqt`; implementation
+details go in `arude::qt::detail`. The two libraries are one API to their
+users, split only so that a project without Qt need not build it.
 
 Its headers live under `include/arude/qt/` and are included as
-`"arude/qt/..."`, so that no path can clash with one of libarude's under
-`include/arude/`. The folder does not make a namespace: what is in it is
-still declared in `arude`, or in the same nested namespace libarude uses for
-the area, such as `arude::script`.
+`"arude/qt/..."`, matching the namespace, so that neither a path nor a name
+can clash with one of libarude's.
 
 ## Source file headers
 

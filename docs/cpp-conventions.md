@@ -30,7 +30,8 @@ cleaner interface, take the interface.
   concrete type where it is used.
 - Accessors are named for the property — `size()`, `size(std::size_t)`, never
   `get_size()` / `set_size()`.
-- Namespaces are rooted at `arude`; implementation details in `arude::detail`.
+- Namespaces are rooted at `arude::qt`; implementation details in
+  `arude::qt::detail`.
 - Locals in the narrowest scope that works, initialised at declaration.
 - Constants are `constexpr`, declared as "Types and casts" says.
 - Macros are a last resort; `ALL_CAPS_WITH_UNDERSCORES` if unavoidable.
